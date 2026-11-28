@@ -30,7 +30,7 @@ Use the same underlying model and payoff when comparing:
 
 Small variance levels, extreme correlation, and short maturities can amplify reciprocal factors in weights. Inspect the weight distribution, payoff-weight products, and estimator uncertainty. A stable price estimate does not establish a stable Greek estimate.
 
-The existing automated regression suite validates the PDE implementation; it does not certify the Malliavin estimators.
+Automated tests cover the PDE implementation and selected pricing, sampling, and smile components. They do not certify the Malliavin estimators.
 
 ## Analytical and asymptotic components
 

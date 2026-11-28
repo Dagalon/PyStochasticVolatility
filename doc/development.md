@@ -7,16 +7,24 @@
 From the repository root with the project environment selected:
 
 ```shell
-python -m unittest discover -s tests/pde_solver -v
+python -m unittest discover -s tests -v
 ```
 
 With the checked Windows environment, the equivalent is:
 
 ```powershell
-.venv\Scripts\python.exe -m unittest discover -s tests/pde_solver -v
+.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-The suite currently has 47 test methods, with additional cases exercised through subtests. It uses `unittest`, NumPy, and SciPy from the existing environment. No pytest dependency or development extra is required.
+The suite currently has 98 test methods, with additional cases exercised through subtests. It uses `unittest` and the project's existing numerical dependencies. No pytest dependency or development extra is required.
+
+The checked result is 86 passing methods and 12 methods exposing existing defects. The complete run exits with status 1; the affected contracts are listed in the [test guide](../tests/README.md). There are no skipped or expected-failure markers.
+
+To run the original 47-method PDE subset, which passes completely:
+
+```shell
+python -m unittest discover -s tests/pde_solver -v
+```
 
 For deterministic accuracy measurements:
 
@@ -30,6 +38,11 @@ This command prints JSON with heat-equation spatial errors, time-dependent react
 
 | Area | Checks |
 | --- | --- |
+| Random numbers | Seed replay/isolation, NumPy agreement, antithetic centering, inverse-CDF and Sobol transformations |
+| Payoffs and instruments | Aggregate statistics, put/call direction, quadratic and digital payoffs, forward-start observations, strike updates |
+| Analytical pricing | Bachelier prices/inversion, COS prices and densities, Heston characteristic-function identities |
+| Smiles and local volatility | SVI derivatives against finite differences, SABR constant-volatility limits, Dupire flat-surface limits |
+| Simulation transitions | CIR moments, QE moment matching, seeded Heston output, exact constant-coefficient paths, variance and observation-date contracts |
 | Tridiagonal algebra | Dense-reference products/solves, input preservation, one-node cases, dimension checks, and zero pivots |
 | Meshes and operators | Generators, coherent updates, resizing, nonuniform polynomial derivatives, coefficient assembly, and scalar coefficient support |
 | Time stepping | Explicit boundary metadata, theta endpoints, both Crank–Nicolson time levels, temporal order, and repeated operator instances |
@@ -37,7 +50,7 @@ This command prints JSON with heat-equation spatial errors, time-dependent react
 | State reuse | Read-only terminal data, repeated solves, terminal replacement, mesh refinement, and sharing operators between solvers |
 | End-to-end accuracy | Gaussian heat solutions, spatial convergence, Black–Scholes calls/puts, and Bachelier calls/puts |
 
-The numerical reference problems and error-separation practices are explained in [Numerical methodology](numerical_methodology.md). Successful PDE tests do not imply equivalent automated coverage for Monte Carlo engines, surface wrappers, Malliavin estimators, or every example script.
+The numerical reference problems and error-separation practices are explained in [Numerical methodology](numerical_methodology.md). Focused checks of transition formulas and small deterministic paths do not establish accuracy for every simulation configuration, surface wrapper, Malliavin estimator, or example script.
 
 ## Existing implementation boundaries
 

@@ -137,7 +137,7 @@ PyStochasticVolatility/
 |-- Tools/              Enums, RNG, and shared mathematical functions
 |-- VolatilitySurface/  Parametric smiles, term structures, and related tools
 |-- doc/                English user and methodology documentation
-|-- tests/pde_solver/   Regression tests and numerical accuracy measurements
+|-- tests/              Unit tests and numerical regressions, including PDEs
 |-- pyproject.toml      Package metadata and dependency constraints
 `-- uv.lock             Locked dependency resolution
 ```
@@ -150,13 +150,21 @@ Use independent reference problems and convergence studies rather than a single 
 
 ## Tests and examples
 
-Run the finite difference regression suite in the project environment:
+Run all unit tests and numerical regressions in the project environment:
+
+```shell
+python -m unittest discover -s tests -v
+```
+
+The expanded suite has **98 test methods**: 86 currently pass, and 12 expose existing defects in pricing, RNG, smile derivatives, and local-volatility outputs. See the [test guide](tests/README.md) for coverage, reproducible commands, and the failing contracts.
+
+Run only the finite difference regressions with:
 
 ```shell
 python -m unittest discover -s tests/pde_solver -v
 ```
 
-The current suite has **47 passing test methods**, including analytical heat/Black–Scholes/Bachelier comparisons, temporal and spatial convergence, dense matrix references, coupled boundary constraints, and solver reuse. This coverage applies to the PDE components; it is not a repository-wide certification of every model or research script.
+The PDE subset has **47 passing test methods**, including analytical heat/Black–Scholes/Bachelier comparisons, temporal and spatial convergence, dense matrix references, coupled boundary constraints, and solver reuse. Focused tests in other modules do not constitute a certification of every model or research script.
 
 Print deterministic accuracy measurements with:
 
