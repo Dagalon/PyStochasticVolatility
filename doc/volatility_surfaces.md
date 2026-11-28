@@ -98,4 +98,4 @@ The [NonParametricLV.py](../AnalyticEngines/LocalVolatility/Dupire/NonParametric
 5. Validate derivatives using finite differences before relying on analytical helper functions for calibration sensitivities or Dupire inputs.
 6. Compare prices from the fitted surface with numerical local-volatility prices, separating calibration error from solver error.
 
-The repository includes research calibration scripts under [Examples/Svi](../Examples/Svi/), including an SSVI workflow. Such scripts are separate from a general reusable calibration API. No universal arbitrage-free calibration service is provided by the surface classes.
+The repository includes research calibration scripts under [Examples/SVI](../Examples/SVI/), including an SSVI workflow. Such scripts are separate from a general reusable calibration API. No universal arbitrage-free calibration service is provided by the surface classes.

@@ -97,8 +97,8 @@ for i in range(0, 3):
 #     plt.xlabel('ln(f/k)')
 #     plt.ylabel('iv')
 #     id_file = "plot_" + parameters['date'][index[i] + 1] + '.png'
-#     # plt.savefig(os.path.join('D://GitRepository//Python//SV_Engines//Examples//Chapter8//',id_file))
+#     # plt.savefig(os.path.join('D://GitRepository//Python//SV_Engines//Examples//Book//Chapter8//',id_file))
 
-# plt.savefig(os.path.join('D://GitHubRepository//Python//PyStochasticVolatility//Examples//Chapter8//', 'cover.jpeg'),
+# plt.savefig(os.path.join('D://GitHubRepository//Python//PyStochasticVolatility//Examples//Book//Chapter8//', 'cover.jpeg'),
 #             format='jpeg', dpi=1200)
 plt.show()

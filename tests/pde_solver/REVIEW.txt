@@ -118,4 +118,4 @@ COBERTURA Y ALCANCE
 La suite cubre el solver 1D existente. La estabilidad del esquema explicito
 sigue dependiendo del paso temporal y de los coeficientes; no se afirma
 estabilidad para cualquier malla o regimen de conveccion. No se han
-modificado los cambios ajenos existentes en Examples/Svi/Calibration_SSVI.py.
+modificado los cambios ajenos existentes en Examples/SVI/Calibration_SSVI.py.

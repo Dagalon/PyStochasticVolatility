@@ -87,7 +87,7 @@ for i in range(0, no_dt_s):
                  "vol_swap_approx": str(vol_swap_approx[i]), "variance_swap": str(variance_swap[i]),
                  "out_variance_swap": str(output_variance_swap[i]), "out_vol_swap": str(output_vol_swap[i])})
 #
-# file = open('D://GitRepository//Python//SV_Engines//Examples//Chapter6//output_rbergomi_h_05_rho_06.csv', 'w')
+# file = open('D://GitRepository//Python//SV_Engines//Examples//Book//Chapter6//output_rbergomi_h_05_rho_06.csv', 'w')
 # csv_writer = csv.DictWriter(file, fieldnames=headers, lineterminator='\n')
 # csv_writer.writeheader()
 # csv_writer.writerows(rows)

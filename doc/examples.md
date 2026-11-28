@@ -17,24 +17,25 @@ These snippets use imports and function signatures from the checkout. Their path
 
 ## Existing research scripts
 
+Book experiments are grouped under [Examples/Book](../Examples/Book/), preserving their chapter folders. Surface-calibration scripts are under [Examples/SVI](../Examples/SVI/).
+
 | Location | Navigation guide |
 | --- | --- |
 | [Solvers/PDE_Solver/Examples/Example_1.py](../Solvers/PDE_Solver/Examples/Example_1.py) | Log-space Black–Scholes PDE call compared with an analytical reference |
 | [AnalyticEngines/FourierMethod/Examples](../AnalyticEngines/FourierMethod/Examples/) | COS/Heston comparison and jump-model distribution/pricing examples |
-| [Examples/Chapter1](../Examples/Chapter1/) | Introductory numbered experiments |
-| [Examples/Chapter2](../Examples/Chapter2/) | Local-volatility PDE examples, including CEV-style workflows |
-| [Examples/Chapter3](../Examples/Chapter3/), [Chapter4](../Examples/Chapter4/) | Numbered figures and examples from those chapters |
-| [Examples/Chapter5](../Examples/Chapter5/) | Fractional Gaussian and memory-related experiments |
-| [Examples/Chapter6](../Examples/Chapter6/) | Model approximation experiments |
-| [Examples/Chapter7](../Examples/Chapter7/) | Heston, Merton, rough Bergomi, and skew-related figures |
-| [Examples/Chapter8](../Examples/Chapter8/) | Smile, skew, and curvature experiments |
-| [Examples/Chapter9](../Examples/Chapter9/) | Heston, SABR local volatility, and numbered examples |
-| [Examples/Chapter10](../Examples/Chapter10/) | Volatility-index and volatility-product experiments |
-| [Examples/Chapter11](../Examples/Chapter11/) | Normal SABR ATM and short-time experiments |
+| [Examples/Book/Chapter1](../Examples/Book/Chapter1/) | Introductory numbered experiments |
+| [Examples/Book/Chapter2](../Examples/Book/Chapter2/) | Local-volatility PDE examples, including CEV-style workflows |
+| [Examples/Book/Chapter3](../Examples/Book/Chapter3/), [Chapter4](../Examples/Book/Chapter4/) | Numbered figures and examples from those chapters |
+| [Examples/Book/Chapter5](../Examples/Book/Chapter5/) | Fractional Gaussian and memory-related experiments |
+| [Examples/Book/Chapter6](../Examples/Book/Chapter6/) | Model approximation experiments |
+| [Examples/Book/Chapter7](../Examples/Book/Chapter7/) | Heston, Merton, rough Bergomi, and skew-related figures |
+| [Examples/Book/Chapter8](../Examples/Book/Chapter8/) | Smile, skew, and curvature experiments |
+| [Examples/Book/Chapter9](../Examples/Book/Chapter9/) | Heston, SABR local volatility, and numbered examples |
+| [Examples/Book/Chapter10](../Examples/Book/Chapter10/) | Volatility-index and volatility-product experiments |
+| [Examples/Book/Chapter11](../Examples/Book/Chapter11/) | Normal SABR ATM and short-time experiments |
 | [Examples/RoughLocalVolatility](../Examples/RoughLocalVolatility/) | Local/rough volatility comparisons and smile derivatives |
 | [Examples/RatesExpansionsExample](../Examples/RatesExpansionsExample/) | Rate and CMS-related expansion experiments |
-| [Examples/Svi](../Examples/Svi/) | Surface-calibration research, including an SSVI script |
-| [Examples/PlotsGenerated](../Examples/PlotsGenerated/) | Scripts organized around generated figures |
+| [Examples/SVI](../Examples/SVI/) | Surface-calibration research, including an SSVI script |
 
 Folder descriptions are navigation aids, not claims that every script currently runs unchanged. Read the selected script's model, imports, and input data before treating its output as a reference.
 

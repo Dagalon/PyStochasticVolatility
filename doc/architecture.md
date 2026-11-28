@@ -14,7 +14,7 @@
 | `Solvers` | One-dimensional PDE components and Euler integration helpers | `PDE_Solver`, `ODE_Solver`, legacy ODE modules |
 | `FractionalBrownian` | Fractional Gaussian covariance and sampling routines | `fBM`, `ToolsFBM` |
 | `Tools` | Shared enums, RNG, mathematical kernels, meshes, and Bachelier helpers | `Types`, `RNG`, `AnalyticTools`, `Bachelier` |
-| `Examples` | Book experiments and research workflows | Chapter folders and topic-specific directories |
+| `Examples` | Book experiments and research workflows | `Book/Chapter1` through `Book/Chapter11`, `SVI`, and other topic-specific directories |
 | `tests/pde_solver` | Finite difference regression tests and numerical measurements | `test_numerics`, `test_boundaries_and_state`, `benchmark_numerics` |
 
 The architecture is primarily function based. There is no universal model object, pricing service, or common parameter dictionary accepted by every engine.

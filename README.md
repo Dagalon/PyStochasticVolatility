@@ -123,6 +123,12 @@ The [documentation index](doc/README.md) provides a reading guide. The individua
 PyStochasticVolatility/
 |-- AnalyticEngines/     Characteristic functions, pricing, and approximations
 |-- Examples/           Book experiments and research scripts
+|   |-- Book/           Chapter1 through Chapter11 experiments
+|   |-- SVI/            SVI and SSVI calibration research
+|   |-- Afi/            Additional research scripts
+|   |-- DistributionApproximation/
+|   |-- RatesExpansionsExample/
+|   `-- RoughLocalVolatility/
 |-- FractionalBrownian/ Fractional Gaussian covariance and sampling components
 |-- Instruments/        European and forward-start instrument wrappers
 |-- MC_Engines/         Model-specific simulation engines
