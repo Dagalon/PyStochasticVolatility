@@ -43,7 +43,7 @@ def get_vector_iv_cev(nu: float, alpha: float, T: float):
                                         mesh_x,
                                         operators,
                                         SchemeType.CRANK_NICOLSON,
-                                        BoundaryConditionType.ZERO_DIFFUSION,
+                                        BoundaryConditionType.ZERO_LAPLACIAN,
                                         tc_i)
 
         pd_solver.solver()

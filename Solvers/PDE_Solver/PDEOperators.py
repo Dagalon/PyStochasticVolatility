@@ -1,3 +1,5 @@
+import numpy as np
+
 from Solvers.PDE_Solver import Tools
 
 from Solvers.PDE_Solver.Operators import Operator, Laplacian, Gradient
@@ -30,6 +32,9 @@ class LinearPDEOperator(Operator):
     def get_pde(self):
         return self._pde
 
+    def get_boundary_coefficients(self):
+        return self._convection, self._source
+
     def apply_boundary_condition(self, **kwargs):
         self._bc.apply_boundary_condition(**kwargs)
 
@@ -37,9 +42,23 @@ class LinearPDEOperator(Operator):
         self._bc.apply_boundary_condition_after_update(**kwargs)
 
     def update_operator(self, t: float, mesh: Mesh):
-        diffusion = self._pde.diffusion(t, mesh.get_points())
-        convection = self._pde.convection(t, mesh.get_points(), diffusion)
-        source = self._pde.source(t, mesh.get_points())
+        self._prepare_update(mesh)
+
+        def coefficient(values, name):
+            try:
+                result = np.broadcast_to(np.asarray(values, dtype=float), (mesh.get_size(),)).copy()
+            except ValueError as exc:
+                raise ValueError(name + " must be scalar or have one value per mesh node") from exc
+            if not np.all(np.isfinite(result)):
+                raise ValueError(name + " must be finite")
+            return result
+
+        diffusion = coefficient(self._pde.diffusion(t, mesh.get_points()), "Diffusion")
+        if np.any(diffusion < 0.):
+            raise ValueError("Diffusion must be nonnegative")
+        convection = coefficient(self._pde.convection(t, mesh.get_points(), diffusion), "Convection")
+        source = coefficient(self._pde.source(t, mesh.get_points()), "Source")
+        self._convection, self._source = convection, source
 
         self._laplacian.update_operator(t, mesh)
         self._gradient.update_operator(t, mesh)

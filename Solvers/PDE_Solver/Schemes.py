@@ -6,7 +6,6 @@ from Tools.Types import ndarray
 from typing import List
 from abc import abstractmethod
 from Solvers.PDE_Solver.Meshes import Mesh
-from functools import partial
 
 
 class Scheme(object):
@@ -23,19 +22,33 @@ class Scheme(object):
     def set_parameters(self, **kwargs):
         pass
 
+    @staticmethod
+    def _step_size(mesh, t_i_1, t_i, u_i_1, u_i):
+        delta = t_i - t_i_1
+        if not np.isfinite(delta) or delta <= 0.:
+            raise ValueError("A backward step needs finite, strictly increasing time endpoints")
+        if u_i.shape != (mesh.get_size(),) or u_i_1.shape != u_i.shape:
+            raise ValueError("Solution vectors must match the spatial mesh")
+        return delta
+
+    @staticmethod
+    def _update(operator, mesh, t_i_1, t_i, scheme_type):
+        time = t_i if scheme_type == SchemeType.EXPLICIT else t_i_1
+        operator.update_operator(time, mesh)
+        operator.apply_boundary_condition(t_i_1=t_i_1, t_i=t_i, operator=operator,
+                                          scheme_type=scheme_type)
+
 
 class ImplicitScheme(Scheme):
     def __init__(self, operator: Operator):
         Scheme.__init__(self, [operator])
 
     def step_solver(self, mesh: Mesh, t_i_1: float, t_i: float, u_i_1: ndarray, u_i: ndarray):
-        delta_i_1_i = (t_i - t_i_1)
-        self._operator[0].update_operator(t_i_1, mesh)
-        self._operator[0].apply_boundary_condition(t_i_1=t_i_1, t_i=t_i, operator=self._operator[0],
-                                                   scheme_type=SchemeType.IMPLICIT)
-
-        np.copyto(u_i_1, self._operator[0].apply_implicit_operator(delta_i_1_i, u_i))
-        self._operator[0].apply_boundary_condition_after_update(u_t=u_i_1, operator=self._operator[0])
+        delta = self._step_size(mesh, t_i_1, t_i, u_i_1, u_i)
+        operator = self._operator[0]
+        self._update(operator, mesh, t_i_1, t_i, SchemeType.IMPLICIT)
+        np.copyto(u_i_1, operator.apply_implicit_operator(delta, u_i))
+        operator.apply_boundary_condition_after_update(u_t=u_i_1, operator=operator)
 
 
 class ExplicitScheme(Scheme):
@@ -43,50 +56,42 @@ class ExplicitScheme(Scheme):
         Scheme.__init__(self, [operator])
 
     def step_solver(self, mesh: Mesh, t_i_1: float, t_i: float, u_i_1: ndarray, u_i: ndarray):
-        delta_i_1_i = (t_i - t_i_1)
-        self._operator[0].update_operator(t_i, mesh)
-        self._operator[0].apply_boundary_condition(t_i_1=t_i_1, t_i=t_i, operator=self._operator[0],
-                                                   scheme_type=SchemeType.IMPLICIT)
-
-        np.copyto(u_i_1, self._operator[0].apply_explicit_operator(delta_i_1_i, u_i))
-        self._operator[0].apply_boundary_condition_after_update(u_t=u_i_1, operator=self._operator[0])
+        delta = self._step_size(mesh, t_i_1, t_i, u_i_1, u_i)
+        operator = self._operator[0]
+        self._update(operator, mesh, t_i_1, t_i, SchemeType.EXPLICIT)
+        np.copyto(u_i_1, operator.apply_explicit_operator(delta, u_i))
+        operator.apply_boundary_condition_after_update(u_t=u_i_1, operator=operator)
 
 
 class ThetaScheme(Scheme):
+    """Backward theta step, with theta as the EXPLICIT weight.
+
+    theta=0 is implicit Euler, theta=1 explicit Euler, theta=.5 Crank-Nicolson.
+    Weights enter the step sizes without rescaling shared operators.
+    """
+
     def __init__(self, operator: List[Operator], theta: float):
+        if len(operator) != 2:
+            raise ValueError("ThetaScheme needs two operators (explicit, implicit)")
         Scheme.__init__(self, operator)
-        self._theta = theta
+        self.set_parameters(theta=theta)
 
     def get_theta(self):
         return self._theta
 
-    def modify_operators(self, **kwargs):
-        def f(x: ndarray, alpha: float):
-            np.multiply(x, alpha, out=x)
-
-        self._operator[0].modify_operator(partial(f, alpha=self._theta))
-        self._operator[1].modify_operator(partial(f, alpha=1.0 - self._theta))
-
     def set_parameters(self, **kwargs):
-        self._theta = kwargs['theta']
+        theta = kwargs['theta']
+        if not np.isfinite(theta) or not 0. <= theta <= 1.:
+            raise ValueError("Theta must be finite and between zero and one")
+        self._theta = theta
 
     def step_solver(self, mesh: Mesh, t_i_1: float, t_i: float, u_i_1: ndarray, u_i: ndarray):
-        delta_i_1_i = (t_i - t_i_1)
-        u_i_1_explicit = np.zeros(mesh.get_size())
+        delta = self._step_size(mesh, t_i_1, t_i, u_i_1, u_i)
+        explicit, implicit = self._operator
+        self._update(explicit, mesh, t_i_1, t_i, SchemeType.EXPLICIT)
+        rhs = explicit.apply_explicit_operator(delta * self._theta, u_i)
 
-        self._operator[0].update_operator(t_i, mesh)
-        self._operator[1].update_operator(t_i, mesh)
-
-        self.modify_operators()
-
-        self._operator[0].apply_boundary_condition(t_i_1=t_i_1, t_i=t_i, operator=self._operator[0],
-                                                   scheme_type=SchemeType.EXPLICIT)
-
-        self._operator[1].apply_boundary_condition(t_i_1=t_i_1, t_i=t_i, operator=self._operator[1],
-                                                   scheme_type=SchemeType.IMPLICIT)
-
-        np.copyto(u_i_1_explicit, self._operator[0].apply_explicit_operator(delta_i_1_i, u_i))
-        np.copyto(u_i_1, self._operator[1].apply_implicit_operator(delta_i_1_i, u_i_1_explicit))
-
-        self._operator[0].apply_boundary_condition_after_update(u_t=u_i_1, operator=self._operator[0])
-        self._operator[1].apply_boundary_condition_after_update(u_t=u_i_1, operator=self._operator[1])
+        # Update after the explicit product so a repeated operator is also safe.
+        self._update(implicit, mesh, t_i_1, t_i, SchemeType.IMPLICIT)
+        np.copyto(u_i_1, implicit.apply_implicit_operator(delta * (1. - self._theta), rhs))
+        implicit.apply_boundary_condition_after_update(u_t=u_i_1, operator=implicit)

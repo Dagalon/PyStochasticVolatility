@@ -46,6 +46,13 @@ def tdr_system_solver(diagonal,
                       diagonal_upper,
                       b):
     no_nodes = len(diagonal)
+    if (no_nodes == 0 or len(b) != no_nodes or len(diagonal_lower) != no_nodes - 1
+            or len(diagonal_upper) != no_nodes - 1):
+        raise ValueError("Incompatible tridiagonal system dimensions")
+    if diagonal[0] == 0.0:
+        raise ValueError("Zero pivot in tridiagonal solver (pivoting is not supported)")
+    if no_nodes == 1:
+        return b / diagonal[0]
     x = np.zeros(no_nodes)
     gamma = np.zeros(no_nodes)
     rho = np.zeros(no_nodes)
@@ -53,11 +60,16 @@ def tdr_system_solver(diagonal,
     rho[0] = b[0] / diagonal[0]
 
     for i in range(1, no_nodes - 1):
-        gamma[i] = diagonal_upper[i] / (diagonal[i] - diagonal_lower[i - 1] * gamma[i - 1])
-        rho[i] = (b[i] - diagonal_lower[i - 1] * rho[i - 1]) / (diagonal[i] - diagonal_lower[i - 1] * gamma[i - 1])
+        pivot = diagonal[i] - diagonal_lower[i - 1] * gamma[i - 1]
+        if pivot == 0.0:
+            raise ValueError("Zero pivot in tridiagonal solver (pivoting is not supported)")
+        gamma[i] = diagonal_upper[i] / pivot
+        rho[i] = (b[i] - diagonal_lower[i - 1] * rho[i - 1]) / pivot
 
-    x[no_nodes - 1] = (b[no_nodes - 1] - diagonal_lower[no_nodes - 2] * rho[no_nodes - 2]) / \
-                      (diagonal[no_nodes - 1] - diagonal_lower[no_nodes - 2] * gamma[no_nodes - 2])
+    pivot = diagonal[no_nodes - 1] - diagonal_lower[no_nodes - 2] * gamma[no_nodes - 2]
+    if pivot == 0.0:
+        raise ValueError("Zero pivot in tridiagonal solver (pivoting is not supported)")
+    x[no_nodes - 1] = (b[no_nodes - 1] - diagonal_lower[no_nodes - 2] * rho[no_nodes - 2]) / pivot
 
     for i in range(no_nodes - 2, -1, -1):
         x[i] = rho[i] - gamma[i] * x[i + 1]
@@ -71,10 +83,15 @@ def apply_tdr(diagonal,
               diagonal_upper,
               b):
     no_nodes = len(diagonal)
+    if (no_nodes == 0 or len(b) != no_nodes or len(diagonal_lower) != no_nodes - 1
+            or len(diagonal_upper) != no_nodes - 1):
+        raise ValueError("Incompatible tridiagonal product dimensions")
+    if no_nodes == 1:
+        return diagonal * b
     y = np.zeros(no_nodes)
     y[0] = diagonal[0] * b[0] + diagonal_upper[0] * b[1]
     y[no_nodes - 1] = diagonal_lower[no_nodes - 2] * b[no_nodes - 2] + diagonal[no_nodes - 1] * b[no_nodes - 1]
-    for i in range(0, no_nodes - 1):
+    for i in range(1, no_nodes - 1):
         y[i] = diagonal_lower[i - 1] * b[i - 1] + diagonal[i] * b[i] + diagonal_upper[i] * b[i + 1]
 
     return y

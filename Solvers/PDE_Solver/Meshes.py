@@ -36,10 +36,11 @@ class Mesh(object):
         self._T1 = T1
 
         self._no_points = no_points
+        self._points = np.empty(0)
+        self._shift = np.empty(0)
 
         if T0 != 0 or T1 != 0:
-            self._points = generator(no_points, self._T0, self._T1)
-            self._shift = np.diff(self._points, n=1)
+            self.update_mesh(T0, T1, no_points, generator)
 
     @property
     def left_boundary(self):
@@ -54,7 +55,7 @@ class Mesh(object):
         return self._points
 
     def update(self, no_points: int):
-        self._points = self._generator(no_points, self.left_boundary, self.right_boundary)
+        self.update_mesh(self.left_boundary, self.right_boundary, no_points, self._generator)
 
     def get_size(self):
         return len(self._points)
@@ -75,11 +76,20 @@ class Mesh(object):
         return self._shift
 
     def update_mesh(self, T0: float, T1: float, no_points: int, generator: Callable[[int, float, float], ndarray]):
+        if not isinstance(no_points, (int, np.integer)) or no_points < 2:
+            raise ValueError("A mesh needs at least two generator points")
+        if not np.isfinite(T0) or not np.isfinite(T1) or T1 <= T0:
+            raise ValueError("Mesh bounds must be finite and strictly increasing")
+        points = np.array(generator(no_points, T0, T1), dtype=float, copy=True)
+        if (points.ndim != 1 or points.size < 2 or not np.all(np.isfinite(points))
+                or not np.all(np.diff(points) > 0)):
+            raise ValueError("Mesh nodes must be finite and strictly increasing")
         self._T0 = T0
         self._T1 = T1
         self._no_points = no_points
-        self._points = generator(no_points, T0, T1)
-        self._shift = np.diff(self._points)
+        self._generator = generator
+        self._points = points
+        self._shift = np.diff(points)
 
     def get_bounds(self):
         return self._T0, self._T1
@@ -106,8 +116,7 @@ class LnUnderlyingMesh(Mesh):
 
         self._T0, self._T1 = self.get_bounds()
 
-        self._points = generator(no_points, self._T0, self._T1)
-        self._shift = np.diff(self._points, n=1)
+        self.update_mesh(self._T0, self._T1, no_points, generator)
 
     def get_bounds(self):
         alpha_q = - norm.isf(self._alpha)
@@ -134,8 +143,7 @@ class BachelierUnderlyingMesh(Mesh):
 
         self._T0, self._T1 = self.get_bounds()
 
-        self._points = generator(no_points, self._T0, self._T1)
-        self._shift = np.diff(self._points, n=1)
+        self.update_mesh(self._T0, self._T1, no_points, generator)
 
     def get_bounds(self):
         alpha_q = - norm.isf(self._alpha)

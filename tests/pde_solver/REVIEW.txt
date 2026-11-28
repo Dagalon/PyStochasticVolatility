@@ -1,0 +1,121 @@
+Correcciones de Solvers/PDE_Solver - 27 de noviembre de 2026
+
+Estado final: 47 tests ejecutados, 47 correctos, sin fallos ni omisiones.
+Los 30 tests de la revision inicial pasan; antes fallaban 11 y reproducian
+9 problemas distintos. Se han anadido 17 tests de fronteras, reutilizacion,
+validacion de entradas y casos limite de los kernels.
+
+Entorno: Windows, Python 3.11.13, NumPy 1.26.4, SciPy 1.10.1, Numba 0.59.1.
+Se ha utilizado .venv, sin instalar dependencias.
+
+Reproduccion desde la raiz del repositorio:
+  .venv/Scripts/python.exe -m unittest discover -s tests/pde_solver -v
+  .venv/Scripts/python.exe -m tests.pde_solver.benchmark_numerics
+
+CORRECCIONES REALIZADAS
+
+1. ThetaScheme evalua la parte explicita en el instante posterior y la
+   implicita en el anterior. Crank-Nicolson recupera orden temporal 2.
+2. FDSolver copia la condicion terminal a un buffer propio: admite payoffs
+   precomputados, vistas y arrays de solo lectura sin modificarlos.
+3. Mesh.update y update_mesh actualizan de forma coherente nodos,
+   incrementos, numero de puntos y generador. Los operadores y la rejilla
+   de solucion se redimensionan al refinar las mallas entre resoluciones.
+4. Zero_Laplacian_BC extrapola con las distancias correctas en mallas
+   uniformes y no uniformes.
+5. Las relaciones de frontera se eliminan de las ecuaciones interiores
+   antes del producto explicito o la resolucion implicita. Los extremos se
+   reconstruyen despues; sus valores ya no contradicen el sistema resuelto.
+6. bc_type determina la frontera efectiva. Se restaura al empezar cada
+   resolucion, incluso cuando dos solvers comparten operadores.
+7. apply_tdr empieza el bucle interior en 1; desaparece la conexion
+   espuria entre el ultimo y primer nodo.
+8. ThetaScheme aplica los pesos mediante el paso temporal sin escalar las
+   matrices in situ. Repetir el mismo operador es seguro, incluso con
+   coeficientes dependientes del tiempo.
+9. ExplicitScheme comunica SchemeType.EXPLICIT a la frontera.
+
+Se han completado tambien las fronteras de gradiente cero, difusion cero
+ y Robin, asi como SchemeType.THETA en FDSolver. Se comprueban las formas y
+la finitud de mallas, payoff y coeficientes, la difusion no negativa, theta,
+el numero de operadores y las dimensiones de los kernels tridiagonales.
+Thomas y el producto tridiagonal admiten sistemas de un nodo; Thomas
+rechaza explicitamente pivotes nulos, sin afirmar que incluya pivoteo.
+
+INTERFAZ Y CONVENCIONES
+
+- PDE resuelta: u_t + diffusion*u_xx + convection*u_x + source*u = 0.
+  source es el coeficiente de reaccion que multiplica u.
+- bc_type puede ser un enum implementado o una instancia concreta de
+  BoundaryCondition. Es la fuente de configuracion efectiva de FDSolver.
+- RobinCondition(mu): derivada normal exterior + mu*u = 0. Se usa una
+  derivada unilateral de tres puntos, exacta para polinomios cuadraticos.
+  Como enum, ROBIN exige operadores con RobinCondition(mu) coherentes.
+  Puede pasarse RobinCondition(mu) directamente en bc_type.
+- ZERO_GRADIENT corresponde a Robin con mu=0.
+- ZERO_DIFFUSION suprime la difusion en los extremos y conserva reaccion
+  y conveccion con derivadas unilaterales de primer orden.
+- ZERO_LAPLACIAN impone extrapolacion lineal en los extremos.
+- Se han actualizado los seis ejemplos que indicaban ZERO_DIFFUSION pero
+  construian operadores con Zero_Laplacian_BC: ahora ambos coinciden.
+- ThetaScheme mantiene theta como peso EXPLICITO: theta=0 es Euler
+  implicito, theta=1 Euler explicito y theta=.5 Crank-Nicolson.
+  FDSolver(..., SchemeType.THETA, ..., tc, theta=.3) permite configurarlo.
+- Las mallas del solver necesitan al menos cuatro nodos espaciales y dos
+  temporales, finitos y estrictamente crecientes. Para cambiar nodos debe
+  usarse update o update_mesh, manteniendo sus incrementos coherentes.
+
+EVIDENCIAS NUMERICAS
+
+Reaccion dependiente del tiempo: u_t-(1+t)u=0, u(1)=1.
+Solucion exacta en t=0: exp(-1.5)=.22313016014842982.
+
+  pasos    error anterior       error corregido
+    20     .005687258107        .0003837726910
+    40     .002815823049        .0000958929617
+    80     .001401168809        .0000239701051
+
+El cociente entre errores pasa de aproximadamente 2 a aproximadamente 4.
+
+Frontera implicita acoplada: u_t+u_xx=0, nodos [0,1,2,3,4], dt=.5,
+terminal [2,1,0,1,2]. Ahora se obtiene [1.5,1,.5,1,1.5], con residuo
+interior exactamente cero en el experimento. Antes era [1/7,0,1/7].
+
+Convergencia espacial del calor con coeficientes constantes:
+  nodos     error maximo
+    41      .002457350348
+    81      .000619394976
+   161      .000155149963
+Se mantiene el orden espacial 2.
+
+Black-Scholes: S=100,K=105,T=1,r=.05,q=.02,sigma=.2, 300 pasos temporales.
+  nodos     error call        error put
+   101      .0135591120        .0072986203
+   201      .0017049904        .0010621874
+   501      .0004319431        .0002519548
+Referencias analiticas: call=6.9869195321, put=8.8461417740.
+Bachelier call/put con volatilidad constante: error absoluto <2e-5.
+
+Ejemplo Example_1, ejecutado con MPLBACKEND=Agg:
+  PDE=30.2901827309, referencia=30.2504925333, error=.0396901976.
+La diferencia restante corresponde al error numerico de su malla; la
+correccion no convierte una discretizacion finita en la solucion exacta.
+
+COBERTURA Y ALCANCE
+
+- Thomas y productos tridiagonales frente a algebra densa independiente.
+- Gradiente, laplaciano y ensamblaje interior sobre malla no uniforme.
+- Cuatro esquemas y cuatro fronteras frente a sistemas densos completos
+  con coeficientes dependientes del tiempo, en mallas de cuatro y seis
+  nodos no uniformes. Las filas de frontera de referencia se construyen
+  resolviendo ecuaciones de momentos polinomicos independientes.
+- Soluciones analiticas de calor con frontera Neumann y Robin.
+- Payoff inmutable, resoluciones repetidas, cambio de payoff, operadores
+  compartidos y refinamiento espacial y temporal de un solver existente.
+- Calor gaussiano con explicito, implicito y Crank-Nicolson; convergencia
+  espacial y temporal; Black-Scholes y Bachelier.
+
+La suite cubre el solver 1D existente. La estabilidad del esquema explicito
+sigue dependiendo del paso temporal y de los coeficientes; no se afirma
+estabilidad para cualquier malla o regimen de conveccion. No se han
+modificado los cambios ajenos existentes en Examples/Svi/Calibration_SSVI.py.

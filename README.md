@@ -1,215 +1,173 @@
 # PyStochasticVolatility
 
-PyStochasticVolatility is a collection of numerical tools that support the book
-*Malliavin Calculus and Stochastic Volatility*. The library focuses on
-implementing stochastic-volatility (SV) models and pricing routines that are
-useful for both research and production prototyping. It bundles analytical
-pricers, Monte Carlo engines, utilities for building volatility surfaces, and
-worked examples illustrating end-to-end workflows.
+PyStochasticVolatility is a Python numerical library accompanying *Malliavin Calculus and Stochastic Volatility*. It combines stochastic-volatility simulation, Fourier pricing, one-dimensional PDE solvers, implied-volatility surfaces, Malliavin estimators, and research examples.
 
-## Table of contents
-- [Key features](#key-features)
+The code exposes model-specific functions and instrument wrappers. The documentation describes their actual parameter orders, return values, mathematical conventions, and current implementation boundaries.
+
+## Contents
+
+- [Capabilities](#capabilities)
 - [Installation](#installation)
-- [Python and dependency versions](#python-and-dependency-versions)
 - [Quick start](#quick-start)
+- [Documentation](#documentation)
 - [Project structure](#project-structure)
-- [Module overview](#module-overview)
-- [Development](#development)
-- [Support & contributions](#support--contributions)
+- [Numerical methodology](#numerical-methodology)
+- [Tests and examples](#tests-and-examples)
+- [Contributing and license](#contributing-and-license)
 
-## Key features
-- Fourier-based analytic pricers (COS and Fourier inversion) for models with
-  known characteristic functions such as Heston and Merton.
-- Monte Carlo pricing engines, variance reduction techniques, and reusable
-  instrument definitions that decouple payoff logic from model dynamics.
-- Dedicated rough Bergomi workflows that combine fractional Brownian motion
-  sampling, forward variance curve handling.
-- Tools for sampling fractional Brownian motion and building volatility
-  surfaces with SVI and SABR parameterisations.
-- Utilities written with `numba` to accelerate critical numerical kernels.
-- Reproducible numerical experiments that accompany each chapter of the book.
+## Capabilities
+
+| Area | Implemented components |
+| --- | --- |
+| Simulation | Heston, lognormal and normal SABR, local volatility, rough Bergomi, mixed/rough-volatility variants, and rate-model building blocks |
+| Fourier methods | Characteristic functions, COS option pricing and density reconstruction, and selected Heston/Bates integration formulas |
+| Finite differences | One-dimensional backward PDEs with explicit, implicit, Crank–Nicolson, and configurable theta schemes |
+| Boundaries | Linear extrapolation, zero gradient, homogeneous Robin, and zero endpoint diffusion |
+| Volatility surfaces | SVI/SABR formulas, term-structure components, and Dupire local-volatility calculations |
+| Sensitivities and approximations | Selected Malliavin Greeks, localized payoff estimators, model expansions, and variance estimators |
+| Supporting tools | Random generators, Sobol helpers, fractional Gaussian components, instrument wrappers, and book experiments |
+
+The repository includes both reusable components and historical research code. API completeness and test coverage differ by module; see [development and validation](doc/development.md).
 
 ## Installation
-PyStochasticVolatility targets Python 3.11. The recommended workflow
-uses [uv](https://github.com/astral-sh/uv), but any PEP 517 compliant build tool
-is supported.
 
-```bash
-# Create and activate a virtual environment (optional but recommended)
-uv venv
-source .venv/bin/activate
+The package declares **Python 3.11** (`>=3.11,<3.12`). Use [pyproject.toml](pyproject.toml) for dependency constraints and [uv.lock](uv.lock) for the locked environment.
 
-# Install the project in editable mode together with its runtime dependencies
-uv pip install -e .
+With uv, from the repository root:
+
+```shell
+uv sync --locked --python 3.11
+uv run python -m unittest discover -s tests/pde_solver -v
 ```
 
-If you prefer `pip`, install the package directly from the repository root:
+Alternatively, on Windows PowerShell:
 
-```bash
-python -m pip install -e .
+```powershell
+py -3.11 -m venv .venv
+.venv\Scripts\python.exe -m pip install -e .
 ```
 
-Refer to [`pyproject.toml`](pyproject.toml) for the authoritative dependency
-constraints.
+On Linux or macOS:
 
-## Python and dependency versions
-The versions below come from the package metadata in `pyproject.toml`:
+```shell
+python3.11 -m venv .venv
+.venv/bin/python -m pip install -e .
+```
 
-### Python
-- `python >= 3.8`
-  - Comment: this is the minimum supported version. Newer Python versions should
-    work as long as all pinned third-party wheels are available for your
-    platform.
-
-### Runtime libraries
-- `numpy~=1.21.5`
-  - Comment: base array and vectorized numerical computing layer used across the project.
-- `numba~=0.55.1`
-  - Comment: JIT compilation to speed up hot loops and numeric kernels.
-- `scipy~=1.7.3`
-  - Comment: scientific routines (integration, optimization, distributions, etc.).
-- `matplotlib~=3.5.1`
-  - Comment: plotting utilities for examples and diagnostics.
-- `pandas~=1.4.2`
-  - Comment: tabular data handling for market data and experiment outputs.
-- `statsmodels~=0.13.2`
-  - Comment: statistical estimation helpers used in quantitative analysis workflows.
-- `quantlib~=1.27`
-  - Comment: quantitative finance primitives and conventions when QuantLib integration is needed.
-- `tabulate~=0.8.9`
-  - Comment: plain-text table formatting in console outputs.
-- `prettytable~=3.3.0`
-  - Comment: alternative table rendering for reports and CLI-friendly summaries.
-- `sympy~=1.10.1`
-  - Comment: symbolic algebra support for analytic derivations and formula prototyping.
-- `ncephes~=1.1.0`
-  - Comment: special mathematical functions used in numerical finance formulas.
+Imports use the repository's top-level package names, such as `MC_Engines`, `Instruments`, and `Solvers`. There is no common `PyStochasticVolatility` facade. See [installation and execution](doc/installation.md) for environment details and troubleshooting.
 
 ## Quick start
-1. Install the project following the instructions above.
-2. Explore the notebooks and scripts in [`Examples/`](Examples/) to reproduce the
-   numerical experiments from the book.
-3. Use the Monte Carlo engines from [`MC_Engines/`](MC_Engines/) together with
-   the instruments in [`Instruments/`](Instruments/) to price custom payoffs.
-4. Build or calibrate a volatility surface with the tools under
-   [`VolatilitySurface/`](VolatilitySurface/).
-5. Experiment with the rough Bergomi engines in
-   [`MC_Engines/MC_RBergomi/`](MC_Engines/MC_RBergomi/) by simulating forward
-   variance curves, Malliavin weights, and joint spot/variance paths.
 
-A minimal script that prices a European option under the Heston model using the
-COS method could look like:
+The following prices a European call by solving the Black–Scholes PDE in log-space. It uses the current finite difference API and includes rates and dividends.
 
 ```python
-from AnalyticEngines.COS import HestonCOSPricer
-from Instruments.options import EuropeanCall
+import numpy as np
 
-instrument = EuropeanCall(strike=100.0, maturity=1.0)
-model_params = {
-    "kappa": 1.5,
-    "theta": 0.04,
-    "sigma": 0.3,
-    "rho": -0.6,
-    "v0": 0.04,
-}
+from Solvers.PDE_Solver.BoundariesConditions import Zero_Laplacian_BC
+from Solvers.PDE_Solver.Meshes import LnUnderlyingMesh, Mesh, uniform_mesh
+from Solvers.PDE_Solver.PDEOperators import LinearPDEOperator
+from Solvers.PDE_Solver.PDEs import LN_BS_PDE, PDE
+from Solvers.PDE_Solver.PDESolvers import FDSolver
+from Solvers.PDE_Solver.TerminalConditions import TerminalCondition
+from Solvers.PDE_Solver.Types import BoundaryConditionType, SchemeType
 
-price = HestonCOSPricer().price(spot=100.0, rate=0.01, div=0.0,
-                               instrument=instrument,
-                               params=model_params)
-print(f"Option price: {price:.4f}")
+spot, strike, maturity = 100.0, 105.0, 1.0
+rate, dividend, volatility = 0.05, 0.02, 0.2
+mesh_x = LnUnderlyingMesh(
+    rate, dividend, volatility, spot, maturity,
+    0.99999999, uniform_mesh, 501,
+)
+mesh_t = Mesh(uniform_mesh, 301, 0.0, maturity)
+pde = PDE.from_ipde_terms(LN_BS_PDE(rate, dividend, volatility))
+operators = [
+    LinearPDEOperator(mesh_x, pde, Zero_Laplacian_BC())
+    for _ in range(2)
+]
+terminal = TerminalCondition(
+    lambda mesh: np.maximum(np.exp(mesh.get_points())-strike, 0.0)
+)
+solver = FDSolver(
+    mesh_t, mesh_x, operators, SchemeType.CRANK_NICOLSON,
+    BoundaryConditionType.ZERO_LAPLACIAN, terminal,
+)
+solver.solver()
+price = float(np.interp(
+    np.log(spot), mesh_x.get_points(), solver.get_solution_grid()[:, 0]
+))
+print(f"PDE call price: {price:.8f}")
 ```
+
+This setup gives approximately `6.98735148`; the analytical Black–Scholes value is approximately `6.98691953`. The difference is numerical approximation error. The [PDE guide](doc/pde_solver.md) explains the equation, discretization, boundaries, stability, and convergence checks.
+
+For simulation and characteristic-function examples, see the [Monte Carlo](doc/monte_carlo.md) and [Fourier pricing](doc/fourier_pricing.md) guides.
+
+## Documentation
+
+The [documentation index](doc/README.md) provides a reading guide. The individual documents cover:
+
+- [Installation and execution](doc/installation.md)
+- [Architecture, units, arrays, and output conventions](doc/architecture.md)
+- [Models and parameter conventions](doc/models.md)
+- [Monte Carlo simulation and pricing](doc/monte_carlo.md)
+- [Characteristic functions and Fourier pricing](doc/fourier_pricing.md)
+- [One-dimensional PDE solver](doc/pde_solver.md)
+- [Volatility surfaces and Dupire methodology](doc/volatility_surfaces.md)
+- [Malliavin methods, approximations, and variance estimation](doc/malliavin_and_asymptotics.md)
+- [Numerical methodology and reproducibility](doc/numerical_methodology.md)
+- [Examples and workflows](doc/examples.md)
+- [Development, validation, and implementation boundaries](doc/development.md)
 
 ## Project structure
-```
+
+```text
 PyStochasticVolatility/
-├── AnalyticEngines/     # Fourier-based pricing routines and characteristic functions
-├── Examples/            # Reproducible experiments and tutorials
-├── FractionalBrownian/  # Fractional Brownian motion sampling utilities
-├── Instruments/         # Payoff definitions reusable across models
-├── MCPricers/           # Monte Carlo pricing logic decoupled from engines
-├── MC_Engines/          # Simulation engines for stochastic processes
-├── Solvers/             # PDE solver utilities for local volatility models
-├── Tools/               # Shared helpers (random numbers, numba kernels, ...)
-└── VolatilitySurface/   # Construction and calibration of volatility surfaces
+|-- AnalyticEngines/     Characteristic functions, pricing, and approximations
+|-- Examples/           Book experiments and research scripts
+|-- FractionalBrownian/ Fractional Gaussian covariance and sampling components
+|-- Instruments/        European and forward-start instrument wrappers
+|-- MC_Engines/         Model-specific simulation engines
+|-- MC_Pricers/         Payoff statistics, control variates, and Greek estimators
+|-- Solvers/            PDE components and ODE integration helpers
+|-- Tools/              Enums, RNG, and shared mathematical functions
+|-- VolatilitySurface/  Parametric smiles, term structures, and related tools
+|-- doc/                English user and methodology documentation
+|-- tests/pde_solver/   Regression tests and numerical accuracy measurements
+|-- pyproject.toml      Package metadata and dependency constraints
+`-- uv.lock             Locked dependency resolution
 ```
 
-## Module overview
-### AnalyticEngines
-Fourier-inversion and COS methods that operate on characteristic functions. The
-module provides implementations for classical models such as Heston and Merton
-alongside Malliavin-based approximations for implied volatility and variance
-products.
+## Numerical methodology
 
-### Examples
-Notebooks and scripts that replicate the experiments presented in each chapter
-of the book, serving as practical guides for using the library.
+Match the model, payoff, pricing measure, parameter units, and discounting before comparing methods. Separate simulation sampling error from time-step bias; separate PDE domain, spatial, temporal, boundary, and interpolation errors; and vary COS truncation range independently of term count.
 
-### FractionalBrownian
-Sampling algorithms for both full and truncated fractional Brownian motion,
-including helper routines for parameter calibration.
+Use independent reference problems and convergence studies rather than a single plausible price. The [methodology guide](doc/numerical_methodology.md) explains these steps, and the [architecture guide](doc/architecture.md) documents conventions that commonly affect comparisons.
 
-### Instruments
-A catalogue of model-agnostic instruments (European options, variance swaps,
-volatility swaps, etc.) designed to interface seamlessly with either analytic or
-Monte Carlo pricing engines.
+## Tests and examples
 
-### MCPricers
-Reusable pricing logic for Monte Carlo simulations. These pricers consume an
-instrument and a simulated path bundle, separating payoff evaluation from the
-choice of engine.
+Run the finite difference regression suite in the project environment:
 
-### MC_Engines
-Simulation back-ends for a variety of stochastic processes under stochastic
-volatility dynamics. Engines can be combined with the pricers above to perform
-scenario analysis or pricing.
+```shell
+python -m unittest discover -s tests/pde_solver -v
+```
 
-#### Rough Bergomi
-The rough Bergomi implementation exposes several building blocks:
+The current suite has **47 passing test methods**, including analytical heat/Black–Scholes/Bachelier comparisons, temporal and spatial convergence, dense matrix references, coupled boundary constraints, and solver reuse. This coverage applies to the PDE components; it is not a repository-wide certification of every model or research script.
 
-- Discretisation of the Volterra kernel and hybrid scheme to simulate the
-  rough variance process driven by fractional Brownian motion.
-- Utilities for constructing forward variance curves and calibrating the
-  volatility-of-volatility parameter from market quotes.
-- Monte Carlo pricers that couple spot and variance simulations, enabling the
-  valuation of variance swaps, options on realised variance, and equity
-  derivatives with rough volatility dynamics.
-- Optional Malliavin weight computation to perform pathwise sensitivity
-  analysis with respect to model parameters.
+Print deterministic accuracy measurements with:
 
-### Solvers
-A robust one-dimensional PDE solver tailored for local volatility models. The
-solver supports explicit, implicit, and theta schemes with configurable boundary
-conditions.
+```shell
+python -m tests.pde_solver.benchmark_numerics
+```
 
-### Tools
-Shared utilities such as random number generators, `numba`-accelerated helper
-functions, and general-purpose numerical routines reused throughout the
-repository.
+An existing PDE example can be run from the repository root:
 
-### VolatilitySurface
-Components for constructing and calibrating volatility term structures. Current
-implementations include SVI and SABR parameterisations.
+```shell
+python -m Solvers.PDE_Solver.Examples.Example_1
+```
 
-## Development
-The entire development workflow is designed to work smoothly with
-[uv](https://github.com/astral-sh/uv). The tool handles virtual environment
-management, dependency resolution, and editable installs without requiring
-separate `pip` or `virtualenv` steps.
+Here `python` means the project environment interpreter; prefix commands with `uv run` when using uv. Some research scripts create plots, use large simulations, or expect local inputs. The [examples guide](doc/examples.md) helps select and adapt them.
 
-1. Install development dependencies:
-   ```bash
-   uv pip install -e .[dev]
-   ```
-   or use the `requirements.txt` file if you prefer classic `pip` workflows.
-2. Run your preferred test or lint suite. (A comprehensive test harness is not
-   yet bundled with the project.)
-3. Format contributions using the conventions already present in the codebase.
+## Contributing and license
 
-## Support & contributions
-Issues and pull requests are welcome on the
-[GitHub repository](https://github.com/Dagalon/PyStochasticVolatility). If you
-use the library in academic work, please consider citing the book *Malliavin
-Calculus and Stochastic Volatility* and referencing this repository.
+Use the [development guide](doc/development.md) when changing a numerical method or adding a model. Document conventions and validate changes against independent references. Issues and pull requests are welcome in the [GitHub repository](https://github.com/Dagalon/PyStochasticVolatility).
 
-The project is distributed under the Apache 2.0 License. Individual source
-files contain the relevant license headers.
+The package metadata declares the Apache-2.0 license, and individual source files contain license notices. If using the library in academic work, reference this repository and the accompanying book *Malliavin Calculus and Stochastic Volatility* with the appropriate publication details.

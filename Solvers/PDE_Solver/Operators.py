@@ -25,6 +25,27 @@ class Operator(object):
     def get_mesh(self):
         return self._mesh
 
+    def get_boundary_condition(self):
+        return self._bc
+
+    def set_boundary_condition(self, bc: BoundaryCondition):
+        self._bc = bc
+
+    def _prepare_update(self, mesh: Mesh):
+        """Reset coefficients, including boundary rows, after a mesh change."""
+        self._mesh = mesh
+        size = mesh.get_size()
+        if size < 3:
+            raise ValueError("A spatial operator needs at least three nodes")
+        if self._diagonal.size != size:
+            self._diagonal = np.zeros(size)
+            self._diagonal_lower = np.zeros(size - 1)
+            self._diagonal_upper = np.zeros(size - 1)
+        else:
+            self._diagonal.fill(0.)
+            self._diagonal_lower.fill(0.)
+            self._diagonal_upper.fill(0.)
+
     def modify_operator(self, functional: Callable[[np_ndarray], None]):
         functional(self._diagonal)
         functional(self._diagonal_lower)
@@ -53,6 +74,7 @@ class Gradient(Operator):
         super().__init__(mesh, bc)
 
     def update_operator(self, t: float, mesh: Mesh):
+        self._prepare_update(mesh)
         for i in range(1, self._mesh.get_size() - 1):
             delta_r = self._mesh.get_shift()[i]
             delta_l = self._mesh.get_shift()[i - 1]
@@ -67,6 +89,7 @@ class Laplacian(Operator):
         super().__init__(mesh, bc)
 
     def update_operator(self, t: float, mesh: Mesh):
+        self._prepare_update(mesh)
         for i in range(1, self._mesh.get_size() - 1):
             delta_r = self._mesh.get_shift()[i]
             delta_l = self._mesh.get_shift()[i - 1]

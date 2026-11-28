@@ -59,7 +59,7 @@ pd_solver = PDESolvers.FDSolver(mesh_t,
                                 mesh_x,
                                 operators,
                                 SchemeType.CRANK_NICOLSON,
-                                BoundaryConditionType.ZERO_DIFFUSION,
+                                BoundaryConditionType.ZERO_LAPLACIAN,
                                 tc)
 start_time = time.time()
 pd_solver.solver()
